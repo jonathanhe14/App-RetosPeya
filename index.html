@@ -304,6 +304,23 @@ main { max-width: 480px; margin: 0 auto; padding: 8px 16px 100px; }
   100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
 }
 
+/* --- ETA range --- */
+.eta-range {
+  font-size: 11px; color: var(--ink-tertiary); margin-top: 4px;
+  font-weight: 500; font-variant-numeric: tabular-nums;
+}
+
+/* --- Motivation banner --- */
+.motivation {
+  margin-top: 12px; padding: 12px 16px;
+  border-radius: 14px; font-size: 14px; font-weight: 600;
+  line-height: 1.4; text-align: center;
+  background: linear-gradient(135deg, rgba(0,122,255,0.08), rgba(88,86,214,0.08));
+  color: var(--blue);
+  animation: fadeSlideIn 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+@keyframes fadeSlideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
 /* --- Focus --- */
 button:focus-visible, input:focus-visible {
   outline: 3px solid var(--blue);
@@ -345,6 +362,9 @@ button:focus-visible, input:focus-visible {
   <!-- Status -->
   <div class="status-card" id="status" role="status" aria-live="polite">Cargando…</div>
 
+  <!-- Motivation -->
+  <div class="motivation" id="motivation" hidden role="status"></div>
+
   <!-- Stats -->
   <div class="stats">
     <div class="stat">
@@ -354,7 +374,8 @@ button:focus-visible, input:focus-visible {
     </div>
     <div class="stat">
       <div class="stat-value accent" id="eta">–</div>
-      <div class="stat-label">hora estimada de fin</div>
+      <div class="stat-label" id="etaLabel">hora estimada de fin</div>
+      <div class="eta-range" id="etaRange" hidden></div>
     </div>
     <div class="stat">
       <div class="stat-value" id="rate">–</div>
@@ -486,6 +507,182 @@ button:focus-visible, input:focus-visible {
     return { st, en };
   }
 
+  // --- Prediction Engine ---
+  // Uses exponential moving average of intervals + linear trend to project ETA
+
+  function computeIntervals() {
+    const t = state.trips;
+    if (t.length < 2) return [];
+    const intervals = [];
+    for (let i = 1; i < t.length; i++) intervals.push(t[i] - t[i - 1]);
+    return intervals;
+  }
+
+  function emaRate(intervals, alpha = 0.3) {
+    if (!intervals.length) return null;
+    let ema = intervals[0];
+    for (let i = 1; i < intervals.length; i++) ema = alpha * intervals[i] + (1 - alpha) * ema;
+    return ema;
+  }
+
+  function linearTrend(intervals) {
+    const n = intervals.length;
+    if (n < 3) return { slope: 0, intercept: intervals[n - 1] || 0 };
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) {
+      sx += i; sy += intervals[i]; sxx += i * i; sxy += i * intervals[i];
+    }
+    const denom = n * sxx - sx * sx;
+    const slope = denom !== 0 ? (n * sxy - sx * sy) / denom : 0;
+    const intercept = (sy - slope * sx) / n;
+    return { slope, intercept };
+  }
+
+  function predictETA(now, st, missing) {
+    const intervals = computeIntervals();
+    const t = state.trips;
+
+    if (t.length === 0) return null;
+
+    // With only 1 trip: use elapsed since shift start to first trip + elapsed since last trip
+    if (t.length === 1 || intervals.length === 0) {
+      const elapsed = now - st;
+      const count = t.length + state.prev;
+      if (count <= 0) return null;
+      const avgMs = elapsed / count;
+      const etaMs = now.getTime() + missing * avgMs;
+      return { best: new Date(etaMs), mid: new Date(etaMs), worst: new Date(etaMs), trend: 'stable', confidence: 'low' };
+    }
+
+    // EMA of intervals (recent trips weighted heavier)
+    const emaInterval = emaRate(intervals, 0.35);
+
+    // Trend: are intervals getting shorter (speeding up) or longer (slowing)?
+    const { slope } = linearTrend(intervals);
+    const lastIdx = intervals.length - 1;
+
+    // Project future intervals with trend (clamped to prevent negatives or absurd values)
+    const minInterval = 30000;  // 30s floor
+    const maxInterval = Math.max(...intervals) * 2;
+    let totalMid = 0, totalBest = 0, totalWorst = 0;
+
+    for (let i = 0; i < missing; i++) {
+      const futureIdx = lastIdx + 1 + i;
+      // Mid: EMA + partial trend (damped by 0.5 to avoid overshoot)
+      const trendedInterval = emaInterval + slope * 0.5 * (i + 1);
+      const midInterval = clamp(trendedInterval, minInterval, maxInterval);
+
+      // Best case: 20% faster than mid
+      const bestInterval = clamp(midInterval * 0.8, minInterval, maxInterval);
+
+      // Worst case: 20% slower than mid
+      const worstInterval = clamp(midInterval * 1.2, minInterval, maxInterval);
+
+      totalMid += midInterval;
+      totalBest += bestInterval;
+      totalWorst += worstInterval;
+    }
+
+    const trendLabel = slope < -5000 ? 'accelerating' : slope > 5000 ? 'decelerating' : 'stable';
+
+    // Blend EMA prediction with simple-average prediction for robustness
+    const simpleAvg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    const simpleTotal = simpleAvg * missing;
+    const blendWeight = Math.min(intervals.length / 10, 0.7); // more data = trust EMA more
+    const blendedMid = totalMid * blendWeight + simpleTotal * (1 - blendWeight);
+
+    const confidence = intervals.length >= 5 ? 'high' : intervals.length >= 3 ? 'medium' : 'low';
+
+    return {
+      best: new Date(now.getTime() + totalBest * blendWeight + simpleTotal * 0.8 * (1 - blendWeight)),
+      mid: new Date(now.getTime() + blendedMid),
+      worst: new Date(now.getTime() + totalWorst * blendWeight + simpleTotal * 1.2 * (1 - blendWeight)),
+      trend: trendLabel,
+      confidence,
+      emaRate: 3600000 / emaInterval,
+      simpleRate: 3600000 / simpleAvg,
+    };
+  }
+
+  // --- Motivational Messages ---
+  const MOTIVATION = {
+    start: [
+      '¡Arrancá con todo! Cada viaje te acerca a la meta 💪',
+      '¡Hoy es tu día! Vamos con todo 🚀',
+      '¡Dale que se puede! El primer viaje es el más importante',
+    ],
+    firstTrips: [
+      '¡Buen arranque! Ya estás en movimiento 🔥',
+      '¡Así se empieza! Mantené ese ritmo',
+      '¡Genial! Los primeros viajes ya están en el bolsillo',
+    ],
+    onTrack: [
+      '¡Vas como un reloj! Seguí así 🏆',
+      'Ritmo perfecto. No aflojes que la meta está cerca',
+      '¡Excelente ritmo! Estás dominando el turno',
+      '¡Impecable! A este paso la meta es tuya',
+    ],
+    behind: [
+      '¡No bajes los brazos! Todavía hay tiempo ⏰',
+      'Paso a paso se llega lejos. ¡Vos podés!',
+      '¡Metele que falta menos de lo que pensás!',
+      'Los mejores remontadas empiezan ahora 💪',
+    ],
+    accelerating: [
+      '¡Estás acelerando! Se nota la racha 🚀',
+      '¡Vas cada vez más rápido! Increíble ritmo',
+      '¡Modo turbo activado! Seguí así',
+    ],
+    almostThere: [
+      '¡Ya casi! Quedan unos pocos, dale con todo 🎯',
+      '¡La meta está ahí nomás! No pares ahora',
+      '¡Últimos viajes! Podés oler la victoria',
+    ],
+    done: [
+      '¡Lo lograste! Sos una máquina 🎉',
+      '¡Meta cumplida! Hoy ganaste la calle 🏆',
+      '¡Crack total! Superaste el reto 💪🔥',
+    ],
+    overtime: [
+      '¡Seguís sumando! Cada extra cuenta 💰',
+      '¡Imparable! Ya pasaste la meta y seguís',
+    ],
+    endedShort: [
+      'Mañana será otro día. ¡Descansá bien! 🌙',
+      'No siempre se llega, pero siempre se intenta 💪',
+    ],
+  };
+
+  function pickMotivation(key) {
+    const arr = MOTIVATION[key];
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  let lastMotivationKey = '';
+  let lastMotivationText = '';
+
+  function getMotivation(count, goal, missing, pct, trend, now, st, remain) {
+    let key;
+    if (missing <= 0 && count > goal) key = 'overtime';
+    else if (missing <= 0) key = 'done';
+    else if (remain <= 0) key = 'endedShort';
+    else if (now < st) key = 'start';
+    else if (count <= 2 && state.trips.length > 0) key = 'firstTrips';
+    else if (missing <= 3 && missing > 0) key = 'almostThere';
+    else if (trend === 'accelerating') key = 'accelerating';
+    else if (pct >= (100 * (1 - remain / (en_global - st_global + 1)))) key = 'onTrack';
+    else key = 'behind';
+
+    if (key !== lastMotivationKey) {
+      lastMotivationKey = key;
+      lastMotivationText = pickMotivation(key);
+    }
+    return lastMotivationText;
+  }
+
+  // Store shift globally for motivation calc
+  let en_global, st_global;
+
   // --- Rendering ---
   let prevCount = 0;
   let goalReached = false;
@@ -493,6 +690,7 @@ button:focus-visible, input:focus-visible {
   function render() {
     const now = new Date();
     const { st, en } = getShift(now);
+    en_global = en; st_global = st;
     const count = state.trips.length + state.prev;
     const goal = state.goal;
     const pct = Math.min(100, count / goal * 100);
@@ -516,13 +714,17 @@ button:focus-visible, input:focus-visible {
     const elapsed = clamp(now - st, 0, total);
     const remain = Math.max(0, en - now);
     const missing = goal - count;
-    const rate = elapsed > 60000 ? count / (elapsed / 3600000) : 0;
+    const simpleRate = elapsed > 60000 ? count / (elapsed / 3600000) : 0;
 
-    $('rate').textContent = elapsed > 60000 ? n1(rate) + '/h' : '–';
     $('left').textContent = now < st ? 'empieza ' + fmt(st) : dur(remain);
-
-    // Undo state
     $('undoBtn').disabled = count === 0;
+
+    // Prediction
+    const pred = (now >= st && missing > 0 && state.trips.length >= 1) ? predictETA(now, st, missing) : null;
+
+    // Show best available rate
+    const displayRate = pred ? n1(pred.emaRate || pred.simpleRate) : (simpleRate > 0 ? n1(simpleRate) : '–');
+    $('rate').textContent = displayRate !== '–' ? displayRate + '/h' : '–';
 
     // Tag logic
     const tag = $('tag');
@@ -535,6 +737,10 @@ button:focus-visible, input:focus-visible {
     };
 
     const s = $('status');
+    const etaRange = $('etaRange');
+    const etaLabel = $('etaLabel');
+    etaRange.hidden = true;
+    etaLabel.textContent = 'hora estimada de fin';
 
     if (missing <= 0) {
       $('need').textContent = '0';
@@ -562,12 +768,25 @@ button:focus-visible, input:focus-visible {
       $('need').textContent = n1(perH);
       setTag(perH);
       const shouldHave = goal * elapsed / total;
-      if (rate > 0) {
-        const finishAt = new Date(st.getTime() + goal / rate * 3600000);
+
+      // ETA with prediction engine
+      if (pred) {
+        $('eta').textContent = fmt(pred.mid);
+        // Show range if enough data
+        if (pred.confidence !== 'low') {
+          etaRange.hidden = false;
+          etaRange.textContent = fmt(pred.best) + ' – ' + fmt(pred.worst);
+          etaLabel.textContent = pred.trend === 'accelerating' ? 'ETA (acelerando ↑)' :
+                                 pred.trend === 'decelerating' ? 'ETA (bajando ritmo ↓)' :
+                                 'hora estimada de fin';
+        }
+      } else if (simpleRate > 0) {
+        const finishAt = new Date(st.getTime() + goal / simpleRate * 3600000);
         $('eta').textContent = fmt(finishAt);
       } else {
         $('eta').textContent = '–';
       }
+
       const diff = count - shouldHave;
       if (diff >= -0.5) {
         s.className = 'status-card ok';
@@ -577,6 +796,13 @@ button:focus-visible, input:focus-visible {
         s.textContent = 'Vas ' + Math.ceil(-diff) + ' atrás del ritmo (deberías llevar ~' + Math.round(shouldHave) + '). Faltan ' + missing + '.';
       }
     }
+
+    // Motivation
+    const motEl = $('motivation');
+    const trend = pred ? pred.trend : 'stable';
+    const motText = getMotivation(count, goal, missing, pct, trend, now, st, remain);
+    motEl.textContent = motText;
+    motEl.hidden = false;
 
     // Log
     renderLog(count);
