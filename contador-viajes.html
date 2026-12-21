@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contador de viajes</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Viajes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#e6261f">
+<meta name="claude:search" content="Contador de viajes para repartidores con horario de turno y meta diaria. Cada viaje se suma con un botón grande, y la página calcula cuántos viajes por hora faltan para llegar a la meta y a qué hora se terminaría al ritmo actual. Parecido a un contador de clics o un tracker de metas por turno.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f2f2f2);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e4e6ea,#262b35);--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--card:light-dark(#f5f6f8,#171b23)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:28px;line-height:1.05;margin:4px 0 14px;font-weight:800}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.hero{background:var(--red);color:#fff;border-radius:22px;padding:20px;text-align:center}
+.big{font-size:84px;font-weight:800;line-height:1}
+.of{font-size:18px;opacity:.9}
+.bar{height:10px;background:rgba(255,255,255,.3);border-radius:9px;margin:14px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .3s}
+.plus{width:100%;margin-top:16px;min-height:92px;font-size:30px;font-weight:800;background:#fff;color:var(--red);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.plus:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.row{display:flex;gap:10px;margin-top:10px}
+.row button{flex:1;background:rgba(0,0,0,.18);color:#fff;font-weight:600}
+</style>
+<h1>Mis viajes de hoy</h1>
+<section class="hero">
+  <div class="big" id="count">0</div>
+  <div class="of">de <b id="goalTxt">20</b> viajes</div>
+  <div class="bar"><i id="fill"></i></div>
+  <button class="plus" id="add">+1 viaje</button>
+  <div class="row"><button id="undo">Deshacer</button><button id="reset">Nuevo reto</button></div>
+</section>
+
+<style>
+.status{margin:16px 0 0;padding:14px 16px;border-radius:16px;font-weight:600;border-left:8px solid var(--mute);background:var(--card)}
+.status.ok{border-color:var(--green)}.status.bad{border-color:var(--amber)}.status.done{border-color:var(--blue)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.st{background:var(--card);border-radius:16px;padding:14px}
+.st b{display:block;font-size:30px;font-weight:800;line-height:1.1}
+.st span{color:var(--mute);font-size:14px}
+.st.key b{color:var(--red)}.tag{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:99px;font-size:14px;font-weight:800;color:#fff;background:var(--mute)}
+.tag.ex{background:var(--green)}.tag.pr{background:var(--amber);color:#111}.tag.im{background:var(--red)}
+</style>
+<p class="status" id="status">Cargando…</p>
+<div class="stats">
+  <div class="st key"><b id="need">–</b><span>viajes por hora que necesitás</span><br><span class="tag" id="tag" hidden></span></div>
+  <div class="st key"><b id="eta">–</b><span>hora en que terminarías a tu ritmo</span></div>
+  <div class="st"><b id="rate">–</b><span>tu ritmo actual (viajes/hora)</span></div>
+  <div class="st"><b id="left">–</b><span>tiempo que queda del turno</span></div></div>
+
+<style>
+details{margin-top:16px;background:var(--card);border-radius:16px;padding:4px 16px}
+summary{font-weight:800;padding:12px 0;cursor:pointer;min-height:44px}
+.cfg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-bottom:14px}
+label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+input{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;min-height:44px}
+.log{list-style:none;padding:0;margin:0 0 14px;color:var(--mute);font-size:14px;columns:2}
+.cfg{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sync{font-size:13px;color:var(--mute);text-align:center;margin-top:14px}
+</style>
+<details id="cfgBox">
+  <summary>Reto: horario y meta</summary>
+  <div class="cfg">
+    <label>Inicio<input type="time" id="start" value="12:00"></label>
+    <label>Fin<input type="time" id="end" value="23:59"></label>
+    <label>Meta<input type="number" id="goal" min="1" inputmode="numeric" value="20"></label>
+    <label>Viajes ya hechos<input type="number" id="prev" min="0" inputmode="numeric" value="0"></label>  </div>
+  <p class="hint">Si el reto empezó hace horas, poné la hora real de inicio y los viajes que ya hiciste; los cálculos arrancan desde ahí.</p>
+</details>
+<style>.hint{margin:0 0 14px;font-size:14px;color:var(--mute)}</style>
+<details>
+  <summary>Viajes registrados</summary>
+  <ul class="log" id="log"></ul>
+</details>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px}
+.dlg.on{display:grid}
+.box{background:var(--bg);border-radius:18px;padding:20px;max-width:340px;width:100%}
+.box p{margin:0 0 16px;font-weight:600}
+.box div{display:flex;gap:10px}.box button{flex:1;background:var(--card);color:var(--ink)}
+.box .yes{background:var(--red);color:#fff}
+</style>
+<p class="sync" id="sync">Guardado en este teléfono</p>
+<div class="dlg" id="dlg"><div class="box"><p>¿Empezar un reto nuevo? El contador vuelve a 0 y podés ajustar horario, meta y viajes ya hechos.</p><div><button id="no">Cancelar</button><button class="yes" id="yes">Sí, reiniciar</button></div></div></div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='viajes-v1';
+const DEF={start:'12:00',end:'23:59',goal:20,trips:[],prev:0};
+const clean=d=>({start:d.start||DEF.start,end:d.end||DEF.end,goal:+d.goal||DEF.goal,prev:+d.prev||0,trips:Array.isArray(d.trips)?d.trips.filter(Number.isFinite):[],at:+d.at||0});
+let S=clean(DEF);
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S=clean(d)}catch(e){}
+// Guardado: siempre en el teléfono (localStorage) y, si está disponible, en la cuenta (db)
+let doc=null,writing=false,pending=false;
+const push=async()=>{if(!doc)return;if(writing){pending=true;return}writing=true;
+  try{await doc.set({...S});$('sync').textContent='Guardado en tu cuenta'}catch(e){$('sync').textContent='Guardado solo en este teléfono'}
+  writing=false;if(pending){pending=false;push()}};
+const save=()=>{S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}push()};
+
+const atTime=(base,hhmm,addDays=0)=>{const[h,m]=hhmm.split(':').map(Number);const d=new Date(base);d.setHours(h,m,0,0);d.setDate(d.getDate()+addDays);return d};
+function shift(now){
+  const crosses=S.end<=S.start;
+  let st=atTime(now,S.start),en=atTime(now,S.end,crosses?1:0);
+  if(crosses&&now<atTime(now,S.end)){st=atTime(now,S.start,-1);en=atTime(now,S.end)}
+  return{st,en};
+}
+const fmt=d=>d.toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'});
+const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+const n1=x=>(Math.round(x*10)/10).toLocaleString('es');
+
+function draw(){
+  const now=new Date(),{st,en}=shift(now),c=S.trips.length+(+S.prev||0),g=Math.max(1,+S.goal||1);
+  const tag=$('tag');tag.hidden=true;
+  const setTag=perH=>{tag.hidden=false;if(perH>3){tag.className='tag im';tag.textContent='Imposible'}else if(perH>=2){tag.className='tag pr';tag.textContent='Probable'}else{tag.className='tag ex';tag.textContent='Excelente'}};
+  $('count').textContent=c;$('goalTxt').textContent=g;
+  $('fill').style.width=Math.min(100,c/g*100)+'%';
+  const total=en-st,elapsed=Math.min(Math.max(0,now-st),total),remain=Math.max(0,en-now),faltan=g-c;
+  const rate=elapsed>60000?c/(elapsed/3600000):0;
+  $('rate').textContent=elapsed>60000?n1(rate):'–';
+  $('left').textContent=now<st?'empieza '+fmt(st):dur(remain);
+  const s=$('status');
+  if(faltan<=0){
+    $('need').textContent='0';$('eta').textContent='¡Listo!';
+    s.className='status done';s.textContent='¡Meta cumplida! Llevás '+c+' viajes.'+(c>g?' ('+(c-g)+' extra)':'');
+  }else if(now<st){
+    $('need').textContent=n1(faltan/(total/3600000));setTag(faltan/(total/3600000));$('eta').textContent='–';
+    s.className='status';s.textContent='Tu turno empieza a las '+fmt(st)+'. Para la meta necesitás unos '+n1(g/(total/3600000))+' viajes por hora.';
+  }else if(remain<=0){
+    $('need').textContent='–';$('eta').textContent='–';
+    s.className='status bad';s.textContent='Terminó el turno. Te faltaron '+faltan+' viajes.';
+  }else{
+    $('need').textContent=n1(faltan/(remain/3600000));setTag(faltan/(remain/3600000));
+    const shouldHave=g*elapsed/total;
+    if(rate>0){
+      const fin=new Date(st.getTime()+g/rate*3600000);
+      $('eta').textContent=fmt(fin);
+    }else $('eta').textContent='–';
+    const diff=c-shouldHave;
+    if(diff>=-0.5){s.className='status ok';s.textContent='Vas bien: a esta hora deberías llevar unos '+Math.round(shouldHave)+' y llevás '+c+'. Faltan '+faltan+'.'}
+    else{s.className='status bad';s.textContent='Vas '+Math.ceil(-diff)+' atrás del ritmo (deberías llevar unos '+Math.round(shouldHave)+'). Faltan '+faltan+' viajes.'}
+  }
+  const p=+S.prev||0;
+  $('log').innerHTML=c?S.trips.map((t,i)=>'<li>#'+(p+i+1)+' · '+fmt(new Date(t))+'</li>').reverse().join('')+(p?'<li>'+p+' hechos antes de abrir</li>':''):'<li>Todavía no hay viajes.</li>';
+  $('undo').disabled=!c;$('undo').style.opacity=c?1:.5;
+}
+
+const fill=()=>{$('start').value=S.start;$('end').value=S.end;$('goal').value=S.goal;$('prev').value=S.prev||0};
+fill();
+if(!S.trips.length)$('cfgBox').open=true;
+$('add').addEventListener('click',()=>{S.trips.push(Date.now());save();draw();try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}});
+$('undo').addEventListener('click',()=>{if(S.trips.length)S.trips.pop();else if(S.prev>0)S.prev--;fill();save();draw()});
+$('reset').addEventListener('click',()=>$('dlg').classList.add('on'));
+$('no').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('yes').addEventListener('click',()=>{S.trips=[];S.prev=0;fill();save();draw();$('dlg').classList.remove('on');$('cfgBox').open=true;$('cfgBox').scrollIntoView({behavior:'smooth'})});
+for(const id of['start','end','goal','prev'])$(id).addEventListener('input',e=>{const v=e.target.value;if(v==='')return;S[id]=id==='goal'?Math.max(1,parseInt(v)||1):id==='prev'?Math.max(0,parseInt(v)||0):v;save();draw()});
+draw();setInterval(draw,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+
+// Conectar con la base de datos de la cuenta, si existe (en Claude). Fuera de Claude se queda en localStorage.
+(async()=>{
+  try{
+    const db=await window.claude?.use?.('db');
+    if(!db)return;
+    const ref=db.doc('estado/actual');
+    let first=true;
+    ref.onSnapshot(snap=>{
+      if(snap.metadata?.fromCache)return;
+      if(snap.exists){
+        const r=clean(snap.data());
+        if(r.at>(S.at||0)){S=r;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}fill();draw()}
+        doc=ref;$('sync').textContent='Guardado en tu cuenta';
+        if(first&&(S.at||0)>r.at)push();
+      }else{doc=ref;if(first&&(S.trips.length||S.prev||S.at))push();else $('sync').textContent='Guardado en tu cuenta'}
+      first=false;
+    },()=>{$('sync').textContent='Guardado solo en este teléfono'});
+  }catch(e){}
+})();
+}
+</script>
+</body>
+</html>

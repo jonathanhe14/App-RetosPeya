@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Retos PeYa</title>
+<meta name="description" content="Contador de viajes para repartidores. Seguí tu progreso y cumplí tu meta diaria.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Retos PeYa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#e6261f" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a2e" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-secondary: #f2f2f7;
+  --bg-tertiary: #e5e5ea;
+  --ink: #1c1c1e;
+  --ink-secondary: #636366;
+  --ink-tertiary: #aeaeb2;
+  --separator: rgba(60,60,67,0.12);
+  --card: #ffffff;
+  --card-elevated: #ffffff;
+  --red: #e6261f;
+  --red-soft: rgba(230,38,31,0.12);
+  --blue: #007aff;
+  --green: #34c759;
+  --amber: #ff9f0a;
+  --orange: #ff6723;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #000000;
+    --bg-secondary: #1c1c1e;
+    --bg-tertiary: #2c2c2e;
+    --ink: #ffffff;
+    --ink-secondary: #aeaeb2;
+    --ink-tertiary: #636366;
+    --separator: rgba(84,84,88,0.34);
+    --card: #1c1c1e;
+    --card-elevated: #2c2c2e;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --bg-secondary: #1c1c1e;
+  --bg-tertiary: #2c2c2e;
+  --ink: #ffffff;
+  --ink-secondary: #aeaeb2;
+  --ink-tertiary: #636366;
+  --separator: rgba(84,84,88,0.34);
+  --card: #1c1c1e;
+  --card-elevated: #2c2c2e;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; }
+body {
+  font-family: Inter, -apple-system, system-ui, sans-serif;
+  font-size: 16px; line-height: 1.5;
+  background: var(--bg); color: var(--ink);
+  min-height: 100%; overflow-x: clip;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; } }
+
+main { max-width: 480px; margin: 0 auto; padding: 8px 16px 100px; }
+
+/* --- Header --- */
+.header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+.header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+.header-actions { display: flex; gap: 8px; }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--bg-secondary); border: none;
+  display: grid; place-items: center; cursor: pointer;
+  color: var(--ink-secondary); font-size: 18px;
+  transition: transform 0.15s, background 0.15s;
+}
+.icon-btn:active { transform: scale(0.9); background: var(--bg-tertiary); }
+
+/* --- Hero counter --- */
+.hero {
+  background: linear-gradient(135deg, var(--red), #c41e18);
+  color: #fff; border-radius: 24px; padding: 28px 20px 20px;
+  text-align: center; position: relative; overflow: hidden;
+  box-shadow: 0 8px 32px rgba(230,38,31,0.25);
+}
+.hero::before {
+  content: ''; position: absolute; top: -40%; right: -20%;
+  width: 200px; height: 200px; border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+}
+.counter-display { position: relative; }
+.counter-num {
+  font-size: 96px; font-weight: 900; line-height: 1;
+  letter-spacing: -3px; font-variant-numeric: tabular-nums;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.counter-num.bump { transform: scale(1.08); }
+.counter-label { font-size: 17px; opacity: 0.85; font-weight: 500; margin-top: 2px; }
+
+/* Progress bar */
+.progress-track {
+  height: 8px; background: rgba(255,255,255,0.2);
+  border-radius: 99px; margin: 16px 0 6px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: #fff; border-radius: 99px;
+  width: 0; transition: width 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.progress-pct { font-size: 13px; opacity: 0.7; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Add trip button */
+.add-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; margin-top: 16px; padding: 18px;
+  font-size: 20px; font-weight: 800; letter-spacing: -0.3px;
+  background: #fff; color: var(--red); border: none; border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(0,0,0,0.15);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.add-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+.add-btn svg { width: 24px; height: 24px; }
+
+/* Secondary actions */
+.actions { display: flex; gap: 8px; margin-top: 10px; }
+.actions button {
+  flex: 1; padding: 12px; font-size: 14px; font-weight: 600;
+  background: rgba(255,255,255,0.15); color: #fff;
+  border: none; border-radius: 12px; cursor: pointer;
+  transition: background 0.15s;
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.actions button:active { background: rgba(255,255,255,0.25); }
+.actions button:disabled { opacity: 0.4; pointer-events: none; }
+
+/* --- Status banner --- */
+.status-card {
+  margin-top: 16px; padding: 14px 16px;
+  border-radius: 16px; background: var(--card);
+  border-left: 4px solid var(--ink-tertiary);
+  font-size: 15px; font-weight: 500; line-height: 1.4;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+.status-card.ok { border-color: var(--green); }
+.status-card.warn { border-color: var(--amber); }
+.status-card.done { border-color: var(--blue); }
+
+/* --- Stats grid --- */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.stat {
+  background: var(--card); border-radius: 16px; padding: 14px 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+.stat-value {
+  font-size: 28px; font-weight: 800; line-height: 1.1;
+  letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
+}
+.stat-value.accent { color: var(--red); }
+.stat-label { font-size: 13px; color: var(--ink-secondary); margin-top: 2px; line-height: 1.3; }
+.tag {
+  display: inline-block; margin-top: 6px; padding: 3px 10px;
+  border-radius: 99px; font-size: 12px; font-weight: 700;
+  color: #fff; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.tag.excellent { background: var(--green); }
+.tag.possible { background: var(--amber); color: #1c1c1e; }
+.tag.hard { background: var(--orange); }
+.tag.impossible { background: var(--red); }
+
+/* --- Bottom sheet --- */
+.sheet-trigger {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; margin-top: 16px; padding: 14px;
+  font-size: 15px; font-weight: 600; color: var(--ink-secondary);
+  background: var(--card); border: none; border-radius: 16px;
+  cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  transition: background 0.15s;
+}
+.sheet-trigger:active { background: var(--bg-tertiary); }
+.sheet-trigger svg { width: 20px; height: 20px; }
+
+.sheet-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  opacity: 0; visibility: hidden; z-index: 100;
+  transition: opacity 0.3s, visibility 0.3s;
+}
+.sheet-backdrop.open { opacity: 1; visibility: visible; }
+
+.sheet {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--bg-secondary); border-radius: 20px 20px 0 0;
+  padding: 12px 20px calc(20px + var(--safe-bottom));
+  transform: translateY(100%); z-index: 101;
+  transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  max-height: 85vh; overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-backdrop.open + .sheet { transform: translateY(0); }
+
+.sheet-handle {
+  width: 36px; height: 5px; border-radius: 3px;
+  background: var(--ink-tertiary); margin: 0 auto 16px;
+}
+.sheet h2 { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.field input {
+  width: 100%; padding: 12px 14px; font-size: 17px;
+  font-family: inherit; font-weight: 500;
+  background: var(--card); color: var(--ink);
+  border: 1px solid var(--separator); border-radius: 12px;
+  -webkit-appearance: none; appearance: none;
+}
+.field input:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(0,122,255,0.2); }
+.field-hint { font-size: 13px; color: var(--ink-tertiary); margin-top: 4px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* --- Log --- */
+.log-section { margin-top: 16px; }
+.log-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; background: var(--card);
+  border-radius: 16px; cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  font-weight: 700; font-size: 15px;
+  transition: background 0.15s;
+}
+.log-header:active { background: var(--bg-tertiary); }
+.log-header svg { width: 20px; height: 20px; color: var(--ink-tertiary); transition: transform 0.2s; }
+.log-header.expanded svg { transform: rotate(180deg); }
+.log-list {
+  max-height: 0; overflow: hidden;
+  transition: max-height 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.log-list.expanded { max-height: 600px; overflow-y: auto; }
+.log-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px; font-size: 14px;
+  border-bottom: 1px solid var(--separator);
+}
+.log-item:last-child { border-bottom: none; }
+.log-num { font-weight: 700; color: var(--red); }
+.log-time { color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.log-empty { padding: 20px 16px; text-align: center; color: var(--ink-tertiary); font-size: 14px; }
+
+/* --- Sync indicator --- */
+.sync-status {
+  text-align: center; margin-top: 16px;
+  font-size: 12px; color: var(--ink-tertiary);
+}
+
+/* --- Dialog --- */
+.dialog-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  display: grid; place-items: center; padding: 16px;
+  opacity: 0; visibility: hidden; z-index: 200;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+.dialog-backdrop.open { opacity: 1; visibility: visible; }
+.dialog {
+  background: var(--card-elevated); border-radius: 20px;
+  padding: 24px; max-width: 320px; width: 100%;
+  transform: scale(0.95); transition: transform 0.2s;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.dialog-backdrop.open .dialog { transform: scale(1); }
+.dialog h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.dialog p { font-size: 15px; color: var(--ink-secondary); margin-bottom: 20px; line-height: 1.4; }
+.dialog-actions { display: flex; gap: 10px; }
+.dialog-actions button {
+  flex: 1; padding: 12px; font-size: 15px; font-weight: 600;
+  border: none; border-radius: 12px; cursor: pointer;
+  transition: transform 0.1s;
+}
+.dialog-actions button:active { transform: scale(0.97); }
+.btn-cancel { background: var(--bg-secondary); color: var(--ink); }
+.btn-danger { background: var(--red); color: #fff; }
+
+/* --- Confetti --- */
+.confetti-container { position: fixed; inset: 0; pointer-events: none; z-index: 300; overflow: hidden; }
+.confetti-piece {
+  position: absolute; width: 10px; height: 10px;
+  top: -10px; border-radius: 2px;
+  animation: confetti-fall 2.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+}
+
+/* --- Focus --- */
+button:focus-visible, input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="header">
+    <h1>Retos PeYa</h1>
+    <div class="header-actions">
+      <button class="icon-btn" id="settingsBtn" aria-label="Configuración">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero Counter -->
+  <section class="hero" role="region" aria-label="Contador de viajes">
+    <div class="counter-display">
+      <div class="counter-num" id="count" aria-live="polite">0</div>
+      <div class="counter-label">de <strong id="goalTxt">20</strong> viajes</div>
+    </div>
+    <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+      <div class="progress-fill" id="fill"></div>
+    </div>
+    <div class="progress-pct" id="pct">0%</div>
+    <button class="add-btn" id="addBtn" aria-label="Agregar un viaje">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      Viaje completado
+    </button>
+    <div class="actions">
+      <button id="undoBtn" disabled aria-label="Deshacer último viaje">Deshacer</button>
+      <button id="resetBtn" aria-label="Reiniciar reto">Nuevo reto</button>
+    </div>
+  </section>
+
+  <!-- Status -->
+  <div class="status-card" id="status" role="status" aria-live="polite">Cargando…</div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-value accent" id="need">–</div>
+      <div class="stat-label">viajes/hora necesarios</div>
+      <span class="tag" id="tag" hidden></span>
+    </div>
+    <div class="stat">
+      <div class="stat-value accent" id="eta">–</div>
+      <div class="stat-label">hora estimada de fin</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="rate">–</div>
+      <div class="stat-label">tu ritmo actual</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value" id="left">–</div>
+      <div class="stat-label">tiempo restante</div>
+    </div>
+  </div>
+
+  <!-- Settings trigger -->
+  <button class="sheet-trigger" id="settingsBtn2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v1m0 16v1m-8-9H3m18 0h-1m-2.636-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m11.314 11.314l.707.707"/><circle cx="12" cy="12" r="4"/></svg>
+    Horario, meta y viajes previos
+  </button>
+
+  <!-- Trip log -->
+  <div class="log-section">
+    <div class="log-header" id="logToggle" role="button" tabindex="0" aria-expanded="false">
+      <span>Viajes registrados</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="log-list" id="logList" role="list"></div>
+  </div>
+
+  <p class="sync-status" id="sync">Guardado en este dispositivo</p>
+</main>
+
+<!-- Settings Sheet -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Configuración del reto">
+  <div class="sheet-handle"></div>
+  <h2>Configuración del reto</h2>
+  <div class="field-row">
+    <div class="field">
+      <label for="startInput">Inicio del turno</label>
+      <input type="time" id="startInput" value="12:00">
+    </div>
+    <div class="field">
+      <label for="endInput">Fin del turno</label>
+      <input type="time" id="endInput" value="23:59">
+    </div>
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="goalInput">Meta de viajes</label>
+      <input type="number" id="goalInput" min="1" inputmode="numeric" value="20">
+    </div>
+    <div class="field">
+      <label for="prevInput">Ya completados</label>
+      <input type="number" id="prevInput" min="0" inputmode="numeric" value="0">
+    </div>
+  </div>
+  <p class="field-hint">Si ya empezaste tu turno, poné la hora real de inicio y los viajes que ya hiciste.</p>
+</div>
+
+<!-- Reset Dialog -->
+<div class="dialog-backdrop" id="dialogBackdrop">
+  <div class="dialog" role="alertdialog" aria-labelledby="dlgTitle" aria-describedby="dlgDesc">
+    <h3 id="dlgTitle">¿Empezar un reto nuevo?</h3>
+    <p id="dlgDesc">El contador vuelve a 0 y podés ajustar tu horario, meta y viajes previos.</p>
+    <div class="dialog-actions">
+      <button class="btn-cancel" id="dlgCancel">Cancelar</button>
+      <button class="btn-danger" id="dlgConfirm">Reiniciar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confetti container -->
+<div class="confetti-container" id="confetti"></div>
+
+<script>
+{
+  // --- Utilities ---
+  const $ = id => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const n1 = x => (Math.round(x * 10) / 10).toLocaleString('es');
+  const fmt = d => d.toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+  const dur = ms => {
+    const m = Math.max(0, Math.round(ms / 60000));
+    return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+  };
+
+  // --- State ---
+  const KEY = 'retos-peya-v2';
+  const DEFAULTS = { start: '12:00', end: '23:59', goal: 20, prev: 0, trips: [], at: 0 };
+
+  function sanitize(d) {
+    return {
+      start: typeof d.start === 'string' && /^\d{2}:\d{2}$/.test(d.start) ? d.start : DEFAULTS.start,
+      end: typeof d.end === 'string' && /^\d{2}:\d{2}$/.test(d.end) ? d.end : DEFAULTS.end,
+      goal: clamp(Math.floor(Number(d.goal)) || DEFAULTS.goal, 1, 999),
+      prev: clamp(Math.floor(Number(d.prev)) || 0, 0, 999),
+      trips: Array.isArray(d.trips) ? d.trips.filter(Number.isFinite) : [],
+      at: Number(d.at) || 0,
+    };
+  }
+
+  let state = sanitize(DEFAULTS);
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY));
+    if (stored) state = sanitize(stored);
+  } catch {}
+
+  function save() {
+    state.at = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    dbPush();
+  }
+
+  // --- Shift calculation ---
+  function timeAt(base, hhmm, dayOffset = 0) {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date(base);
+    d.setHours(h, m, 0, 0);
+    d.setDate(d.getDate() + dayOffset);
+    return d;
+  }
+
+  function getShift(now) {
+    const crosses = state.end <= state.start;
+    let st = timeAt(now, state.start);
+    let en = timeAt(now, state.end, crosses ? 1 : 0);
+    if (crosses && now < timeAt(now, state.end)) {
+      st = timeAt(now, state.start, -1);
+      en = timeAt(now, state.end);
+    }
+    return { st, en };
+  }
+
+  // --- Rendering ---
+  let prevCount = 0;
+  let goalReached = false;
+
+  function render() {
+    const now = new Date();
+    const { st, en } = getShift(now);
+    const count = state.trips.length + state.prev;
+    const goal = state.goal;
+    const pct = Math.min(100, count / goal * 100);
+
+    // Counter
+    const counterEl = $('count');
+    counterEl.textContent = count;
+    if (count > prevCount && prevCount > 0) {
+      counterEl.classList.add('bump');
+      setTimeout(() => counterEl.classList.remove('bump'), 200);
+    }
+    prevCount = count;
+
+    $('goalTxt').textContent = goal;
+    $('fill').style.width = pct + '%';
+    $('pct').textContent = Math.round(pct) + '%';
+    $('progressBar').setAttribute('aria-valuenow', Math.round(pct));
+
+    // Times
+    const total = en - st;
+    const elapsed = clamp(now - st, 0, total);
+    const remain = Math.max(0, en - now);
+    const missing = goal - count;
+    const rate = elapsed > 60000 ? count / (elapsed / 3600000) : 0;
+
+    $('rate').textContent = elapsed > 60000 ? n1(rate) + '/h' : '–';
+    $('left').textContent = now < st ? 'empieza ' + fmt(st) : dur(remain);
+
+    // Undo state
+    $('undoBtn').disabled = count === 0;
+
+    // Tag logic
+    const tag = $('tag');
+    const setTag = perH => {
+      tag.hidden = false;
+      if (perH > 3.5) { tag.className = 'tag impossible'; tag.textContent = 'Muy difícil'; }
+      else if (perH > 2.5) { tag.className = 'tag hard'; tag.textContent = 'Difícil'; }
+      else if (perH >= 1.5) { tag.className = 'tag possible'; tag.textContent = 'Posible'; }
+      else { tag.className = 'tag excellent'; tag.textContent = 'Excelente'; }
+    };
+
+    const s = $('status');
+
+    if (missing <= 0) {
+      $('need').textContent = '0';
+      $('eta').textContent = '¡Listo!';
+      tag.hidden = true;
+      s.className = 'status-card done';
+      const extra = count - goal;
+      s.textContent = '🎉 ¡Meta cumplida! Llevás ' + count + ' viajes' + (extra > 0 ? ' (' + extra + ' extra)' : '') + '.';
+      if (!goalReached) { goalReached = true; launchConfetti(); vibrate([50, 30, 50, 30, 100]); }
+    } else if (now < st) {
+      const perH = missing / (total / 3600000);
+      $('need').textContent = n1(perH);
+      setTag(perH);
+      $('eta').textContent = '–';
+      s.className = 'status-card';
+      s.textContent = 'Tu turno empieza a las ' + fmt(st) + '. Necesitás ~' + n1(goal / (total / 3600000)) + ' viajes/hora.';
+    } else if (remain <= 0) {
+      $('need').textContent = '–';
+      $('eta').textContent = '–';
+      tag.hidden = true;
+      s.className = 'status-card warn';
+      s.textContent = 'Turno terminado. Te faltaron ' + missing + ' viajes.';
+    } else {
+      const perH = missing / (remain / 3600000);
+      $('need').textContent = n1(perH);
+      setTag(perH);
+      const shouldHave = goal * elapsed / total;
+      if (rate > 0) {
+        const finishAt = new Date(st.getTime() + goal / rate * 3600000);
+        $('eta').textContent = fmt(finishAt);
+      } else {
+        $('eta').textContent = '–';
+      }
+      const diff = count - shouldHave;
+      if (diff >= -0.5) {
+        s.className = 'status-card ok';
+        s.textContent = 'Vas bien: deberías llevar ~' + Math.round(shouldHave) + ' y llevás ' + count + '. Faltan ' + missing + '.';
+      } else {
+        s.className = 'status-card warn';
+        s.textContent = 'Vas ' + Math.ceil(-diff) + ' atrás del ritmo (deberías llevar ~' + Math.round(shouldHave) + '). Faltan ' + missing + '.';
+      }
+    }
+
+    // Log
+    renderLog(count);
+  }
+
+  function renderLog(count) {
+    const list = $('logList');
+    if (!count) {
+      list.innerHTML = '<div class="log-empty">Todavía no hay viajes registrados.</div>';
+      return;
+    }
+    const p = state.prev;
+    let html = '';
+    for (let i = state.trips.length - 1; i >= 0; i--) {
+      html += '<div class="log-item" role="listitem"><span class="log-num">#' + (p + i + 1) + '</span><span class="log-time">' + fmt(new Date(state.trips[i])) + '</span></div>';
+    }
+    if (p > 0) {
+      html += '<div class="log-item" role="listitem"><span class="log-num">#1–' + p + '</span><span class="log-time">antes de abrir</span></div>';
+    }
+    list.innerHTML = html;
+  }
+
+  // --- Haptic ---
+  function vibrate(pattern) {
+    try { navigator.vibrate && navigator.vibrate(pattern); } catch {}
+  }
+
+  // --- Confetti ---
+  function launchConfetti() {
+    const container = $('confetti');
+    const colors = ['#e6261f', '#007aff', '#34c759', '#ff9f0a', '#ff2d55', '#5856d6', '#ffcc00'];
+    for (let i = 0; i < 60; i++) {
+      const piece = document.createElement('div');
+      piece.className = 'confetti-piece';
+      piece.style.left = Math.random() * 100 + '%';
+      piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+      piece.style.animationDelay = Math.random() * 0.8 + 's';
+      piece.style.animationDuration = (1.5 + Math.random() * 1.5) + 's';
+      piece.style.width = (6 + Math.random() * 8) + 'px';
+      piece.style.height = (6 + Math.random() * 8) + 'px';
+      piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      container.appendChild(piece);
+    }
+    setTimeout(() => { container.innerHTML = ''; }, 3500);
+  }
+
+  // --- Sheet ---
+  function openSheet() {
+    $('sheetBackdrop').classList.add('open');
+    $('sheet').setAttribute('aria-hidden', 'false');
+  }
+  function closeSheet() {
+    $('sheetBackdrop').classList.remove('open');
+    $('sheet').setAttribute('aria-hidden', 'true');
+  }
+
+  // --- Dialog ---
+  function openDialog() { $('dialogBackdrop').classList.add('open'); }
+  function closeDialog() { $('dialogBackdrop').classList.remove('open'); }
+
+  // --- Fill inputs ---
+  function fillInputs() {
+    $('startInput').value = state.start;
+    $('endInput').value = state.end;
+    $('goalInput').value = state.goal;
+    $('prevInput').value = state.prev;
+  }
+
+  // --- Events ---
+  $('addBtn').addEventListener('click', () => {
+    state.trips.push(Date.now());
+    save();
+    render();
+    vibrate(30);
+  });
+
+  $('undoBtn').addEventListener('click', () => {
+    if (state.trips.length) {
+      state.trips.pop();
+      goalReached = false;
+    } else if (state.prev > 0) {
+      state.prev--;
+      goalReached = false;
+    }
+    fillInputs();
+    save();
+    render();
+  });
+
+  $('resetBtn').addEventListener('click', openDialog);
+  $('dlgCancel').addEventListener('click', closeDialog);
+  $('dlgConfirm').addEventListener('click', () => {
+    state.trips = [];
+    state.prev = 0;
+    goalReached = false;
+    fillInputs();
+    save();
+    render();
+    closeDialog();
+    openSheet();
+  });
+
+  $('settingsBtn').addEventListener('click', openSheet);
+  $('settingsBtn2').addEventListener('click', openSheet);
+  $('sheetBackdrop').addEventListener('click', closeSheet);
+
+  const logToggle = $('logToggle');
+  logToggle.addEventListener('click', () => {
+    const list = $('logList');
+    const expanded = list.classList.toggle('expanded');
+    logToggle.classList.toggle('expanded', expanded);
+    logToggle.setAttribute('aria-expanded', expanded);
+  });
+
+  for (const [id, key] of [['startInput','start'],['endInput','end'],['goalInput','goal'],['prevInput','prev']]) {
+    $(id).addEventListener('input', e => {
+      const v = e.target.value;
+      if (v === '') return;
+      if (key === 'goal') state.goal = clamp(Math.floor(parseInt(v)) || 1, 1, 999);
+      else if (key === 'prev') state.prev = clamp(Math.floor(parseInt(v)) || 0, 0, 999);
+      else state[key] = v;
+      save();
+      render();
+    });
+  }
+
+  // --- Init ---
+  fillInputs();
+  if (!state.trips.length && !state.prev) openSheet();
+  if (state.trips.length + state.prev >= state.goal) goalReached = true;
+  render();
+  setInterval(render, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+  // --- Service Worker ---
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  }
+
+  // --- Cloud sync (Claude Artifacts db) ---
+  let doc = null, writing = false, pending = false;
+  async function dbPush() {
+    if (!doc) return;
+    if (writing) { pending = true; return; }
+    writing = true;
+    try {
+      await doc.set({ ...state });
+      $('sync').textContent = 'Guardado en tu cuenta';
+    } catch {
+      $('sync').textContent = 'Guardado en este dispositivo';
+    }
+    writing = false;
+    if (pending) { pending = false; dbPush(); }
+  }
+
+  (async () => {
+    try {
+      const db = await window.claude?.use?.('db');
+      if (!db) return;
+      const ref = db.doc('estado/actual');
+      let first = true;
+      ref.onSnapshot(snap => {
+        if (snap.metadata?.fromCache) return;
+        if (snap.exists) {
+          const r = sanitize(snap.data());
+          if (r.at > (state.at || 0)) {
+            state = r;
+            try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+            fillInputs();
+            render();
+          }
+          doc = ref;
+          $('sync').textContent = 'Guardado en tu cuenta';
+          if (first && (state.at || 0) > r.at) dbPush();
+        } else {
+          doc = ref;
+          if (first && (state.trips.length || state.prev || state.at)) dbPush();
+          else $('sync').textContent = 'Guardado en tu cuenta';
+        }
+        first = false;
+      }, () => { $('sync').textContent = 'Guardado en este dispositivo'; });
+    } catch {}
+  })();
+}
+</script>
+</body>
+</html>
