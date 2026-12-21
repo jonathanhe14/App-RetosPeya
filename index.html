@@ -713,7 +713,7 @@ button:focus-visible, input:focus-visible {
 
   // --- Service Worker ---
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
   // --- Cloud sync (Claude Artifacts db) ---
