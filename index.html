@@ -570,7 +570,7 @@ button:focus-visible, input:focus-visible {
       end: typeof d.end === 'string' && /^\d{2}:\d{2}$/.test(d.end) ? d.end : DEFAULTS.end,
       goal: tiers.length ? tiers[tiers.length - 1].trips : clamp(Math.floor(Number(d.goal)) || 20, 1, 999),
       tiers,
-      tripValue: clamp(Math.floor(Number(d.tripValue)) || 1200, 0, 99999),
+      tripValue: clamp(Number.isFinite(Number(d.tripValue)) ? Math.floor(Number(d.tripValue)) : 1200, 0, 99999),
       prev: clamp(Math.floor(Number(d.prev)) || 0, 0, 999),
       trips: Array.isArray(d.trips) ? d.trips.filter(Number.isFinite) : [],
       at: Number(d.at) || 0,
