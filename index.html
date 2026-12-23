@@ -806,7 +806,6 @@ button:focus-visible, input:focus-visible {
     }
     prevCount = count;
 
-    $('goalTxt').textContent = goal;
     // Show next tier target
     const nextTier = state.tiers.find(t => count < t.trips);
     if (nextTier && nextTier.trips !== goal) {
