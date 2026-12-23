@@ -1,4 +1,4 @@
-const CACHE = 'retos-peya-v2';
+const CACHE = 'retos-peya-v3';
 const BASE = self.registration.scope;
 const ASSETS = [
   'index.html',
